@@ -1,0 +1,776 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ArchiveAtlas (offline)</title>
+<style>
+  :root {
+    --bg: #f6f7f8; --card: #ffffff; --text: #1d2125; --muted: #5d6670;
+    --line: #dadfe4; --accent: #7c3aed; --accent-dark: #6d28d9; --on-accent: #ffffff;
+    --code-bg: #14181c; --code-text: #e6efe9; --warn-bg: #fff6df; --warn-text: #7a5200;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121416; --card: #1b1e21; --text: #e6e9ec; --muted: #9aa3ab;
+      --line: #2c3237; --accent: #a78bfa; --accent-dark: #c4b5fd; --on-accent: #0b0b0b;
+      --code-bg: #0b0d0f; --code-text: #e6efe9; --warn-bg: #3a2f12; --warn-text: #f1cf86;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { margin: 0 0 4px; font-size: 28px; }
+  .sub { color: var(--muted); margin: 0 0 16px; }
+  .badge { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px;
+           background: var(--accent); color: var(--on-accent); vertical-align: middle; margin-left: 8px; }
+  .out { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 8px 0 12px; }
+  pre#out { margin: 0; padding: 14px 16px; background: var(--code-bg); color: var(--code-text);
+            border-radius: 8px; overflow: auto; max-height: 34vh; white-space: pre-wrap; word-break: break-all;
+            font: 14px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; min-height: 52px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 8px; align-items: center; }
+  button { font: inherit; padding: 7px 14px; border-radius: 6px; border: 1px solid var(--accent);
+           background: var(--accent); color: var(--on-accent); cursor: pointer; }
+  button:hover { background: var(--accent-dark); }
+  button.secondary { background: transparent; color: var(--accent-dark); }
+  button.secondary:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+  .bar label, .top label { color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 6px; }
+  .warn { background: var(--warn-bg); color: var(--warn-text); border-radius: 6px;
+          padding: 8px 12px; margin-top: 8px; font-size: 13px; }
+  .warn ul { margin: 0; padding-left: 18px; }
+  details { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 16px; margin: 4px 0 12px; }
+  summary { cursor: pointer; font-weight: 600; color: var(--accent-dark); }
+  table#exp { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+  table#exp td { padding: 5px 8px 5px 0; vertical-align: top; border-top: 1px solid var(--line); }
+  table#exp td:first-child { width: 46%; }
+  code { font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; word-break: break-all; }
+  .top { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 4px 0 0; }
+  fieldset { background: var(--card); border: 1px solid var(--line); border-radius: 8px;
+             margin: 16px 0; padding: 4px 16px 8px; }
+  fieldset[hidden] { display: none; }
+  legend { font-weight: 600; padding: 0 8px; color: var(--accent-dark); }
+  .row { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 6px 16px; padding: 10px 0;
+         border-bottom: 1px solid var(--line); align-items: start; }
+  .row[hidden] { display: none; }
+  .row:last-child { border-bottom: 0; }
+  .row > .lbl { font-weight: 600; padding-top: 6px; }
+  .help { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  input[type=text], select, textarea { width: 100%; max-width: 620px; font: inherit; padding: 6px 8px;
+      border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); }
+  textarea { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; resize: vertical; }
+  input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible
+      { outline: 2px solid var(--accent); outline-offset: 1px; }
+  input[type=checkbox] { width: 18px; height: 18px; margin-top: 7px; }
+  select { width: auto; max-width: 100%; }
+  footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
+  @media (max-width: 640px) { .row { grid-template-columns: minmax(0, 1fr); } .row > .lbl { padding-top: 0; }
+                              table#exp td:first-child { width: auto; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>ArchiveAtlas <span class="badge">offline</span></h1>
+  <p class="sub">Pick a task and get a ready-to-run <code>tar</code>, <code>zip</code>, <code>unzip</code> or <code>7z</code> command, with a plain-English explanation of every part. Nothing is sent anywhere: this page makes no network requests.</p>
+
+  <div class="out">
+    <pre id="out" aria-live="polite"></pre>
+    <div class="bar">
+      <button id="copy" type="button">Copy command</button>
+      <button id="save" type="button" class="secondary">Save as script</button>
+      <label>Shell
+        <select id="shell">
+          <option value="posix">bash / zsh / sh</option>
+          <option value="ps">PowerShell</option>
+          <option value="cmd">Windows cmd</option>
+        </select>
+      </label>
+      <label>Flags
+        <select id="syntax">
+          <option value="short">Short (-x)</option>
+          <option value="long">Long (--example)</option>
+        </select>
+      </label>
+      <label><input type="checkbox" id="multiline" style="margin:0"> Multi-line</label>
+    </div>
+    <div id="warns" class="warn" hidden></div>
+  </div>
+
+  <details id="explain" open>
+    <summary>What each part does</summary>
+    <table id="exp"></table>
+  </details>
+
+  <div class="top">
+    <label>Quick start
+      <select id="preset"><option value="">Choose a recipe...</option></select>
+    </label>
+    <button id="reset" type="button" class="secondary">Reset all</button>
+  </div>
+
+  <div id="form"></div>
+
+  <footer>This builds a suggested command; it doesn't run anything. Use it as a starting point and edit before running. Commands that delete the originals (zip -m, 7z -sdel) or replace files can't be undone. tar is on Linux, macOS and Windows 10 and newer (the macOS and Windows version, bsdtar, lacks a few GNU options, and the page says when). zip and unzip come with most Linux and macOS systems but not Windows; 7-Zip is a free download. Less common options (gzip, bzip2 and xz on their own, tar append and diff, multi-volume tar, 7z advanced methods and filters) are left out; use the &ldquo;Extra options&rdquo; box, or see <code>man tar</code>, <code>man zip</code> and <code>7z --help</code>.</footer>
+</main>
+
+<script>
+"use strict";
+
+// ---- field constructors --------------------------------------------------
+function F(id, label, o) { var f = { id: id, label: label }; if (o) for (var k in o) f[k] = o[k]; return f; }
+function T(id, label, o) { return F(id, label, o); }
+function A(id, label, o) { o = o || {}; o.type = "area"; return F(id, label, o); }
+function C(id, label, o) { o = o || {}; o.type = "check"; return F(id, label, o); }
+function S(id, label, opts, o) { o = o || {}; o.type = "select"; o.opts = opts; return F(id, label, o); }
+function sec(title, show, fields) { return { title: title, show: show, fields: fields }; }
+function at() { return { on: "cmd", is: [].slice.call(arguments) }; }
+function when(id) { return { on: id, is: [].slice.call(arguments, 1) }; }
+function range(vals, label) { return vals.map(function (v) { return [String(v), label ? label(v) : String(v)]; }); }
+
+// ---- visibility / defaults ----------------------------------------------
+function cond(c, s) {
+  if (!c) return true;
+  if (Array.isArray(c)) return c.every(function (x) { return cond(x, s); });
+  var v = s[c.on];
+  if (c.is) return c.is.indexOf(v) > -1;
+  if (c.not) return c.not.indexOf(v) === -1;
+  return true;
+}
+function visible(f, s) { return cond(f.sec && f.sec.show, s) && cond(f.show, s); }
+function allFields() {
+  var out = [];
+  SECTIONS.forEach(function (sc) { sc.fields.forEach(function (f) { f.sec = sc; out.push(f); }); });
+  return out;
+}
+function defOf(f) {
+  if (f.def !== undefined) return f.def;
+  if (f.type === "check") return false;
+  if (f.type === "select") return f.opts[0][0];
+  return "";
+}
+function defaults() {
+  var s = { syntax: "short", shell: "posix" };
+  allFields().forEach(function (f) { s[f.id] = defOf(f); });
+  return s;
+}
+
+// ---- quoting -------------------------------------------------------------
+function safeRe(shell) {
+  return shell === "posix" ? /^[A-Za-z0-9_@%+=:,.\/-]+$/ : /^[A-Za-z0-9_@%+=:,.\/\\-]+$/;
+}
+function quoteWhole(s, shell) {
+  if (s === "") return shell === "cmd" ? '""' : "''";
+  if (safeRe(shell).test(s)) return s;
+  if (/^[A-Za-z0-9_@%+=:,.\/\\-][A-Za-z0-9_@%+=:,.\/\\~-]*$/.test(s) && (shell !== "posix" || s.indexOf("\\") < 0)) return s; // ~ is only special at the start of a word
+  if (shell === "cmd") return '"' + s.replace(/"/g, '\\"') + '"';
+  return "'" + s.replace(/'/g, shell === "posix" ? "'\\''" : "''") + "'";
+}
+function quote(s, shell) {
+  if (/^-[A-Za-z#]+$/.test(s)) return s;
+  var m = /^(--?[A-Za-z][A-Za-z0-9-]*=)([\s\S]+)$/.exec(s);
+  if (m) return m[1] + quoteWhole(m[2], shell);
+  if (shell !== "cmd" && /^~(\/|$)/.test(s)) { // keep a leading ~ so the shell can expand it
+    var rest = s.slice(2);
+    return rest === "" ? s : "~/" + quoteWhole(rest, shell);
+  }
+  return quoteWhole(s, shell);
+}
+function lines(str) {
+  return (str || "").split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+}
+// Split a typed command like:  bash -c 'echo hi'  into separate arguments.
+function splitArgs(str) {
+  var out = [], cur = "", q = "", has = false, i, c, n;
+  str = str || "";
+  for (i = 0; i < str.length; i++) {
+    c = str.charAt(i);
+    if (q) {
+      n = str.charAt(i + 1);
+      if (c === q) q = "";
+      else if (q === '"' && c === "\\" && (n === '"' || n === "\\")) { cur += n; i++; }
+      else cur += c;
+    } else if (c === "'" || c === '"') { q = c; has = true; }
+    else if (/\s/.test(c)) { if (cur !== "" || has) { out.push(cur); cur = ""; has = false; } }
+    else cur += c;
+  }
+  if (cur !== "" || has) out.push(cur);
+  return out;
+}
+
+// ---- command builder helper ---------------------------------------------
+// Each group is {t:[tokens], d:"description", h:true if it stays on the first line, m:true if mergeable like -a -v -> -av}
+function Builder(s) {
+  var L = s.syntax === "long", self = { g: [], w: [], L: L };
+  self.add = function (d, t, o) {
+    var x = { t: t, d: d };
+    if (o) for (var k in o) x[k] = o[k];
+    self.g.push(x);
+    return x;
+  };
+  self.head = function (d, t) { return self.add(d, t, { h: true }); };
+  self.flag = function (sh, lg, d) {
+    var t = L ? (lg || sh) : sh, x = self.add(d, [t]);
+    if (!L && /^-[A-Za-z]$/.test(t)) x.m = true;
+    return x;
+  };
+  self.val = function (sh, lg, v, d) { return self.add(d, [L ? (lg || sh) : sh, v]); };
+  self.opt = function (name, d) { return self.add(d, ["--" + name]); };
+  self.eq = function (name, v, d) { return self.add(d, ["--" + name + "=" + v]); };
+  self.kv = function (name, v, d) { return self.add(d, ["--" + name, v]); };
+  self.warn = function (m) { self.w.push(m); };
+  return self;
+}
+
+// ---- formatting ----------------------------------------------------------
+function tokensText(g, shell) { return g.t.map(function (t) { return quote(t, shell); }).join(" "); }
+
+function flatten(groups, shell, merge) {
+  var out = [], ci = -1, letters = "";
+  groups.forEach(function (g) {
+    if (merge && g.m && g.t.length === 1) {
+      if (ci < 0) { ci = out.length; out.push({ s: "", h: false }); }
+      letters += g.t[0].charAt(1);
+    } else out.push({ s: tokensText(g, shell), h: !!g.h });
+  });
+  if (ci >= 0) out[ci].s = "-" + letters;
+  return out;
+}
+
+function formatCommand(groups, shell, multiline, merge) {
+  var parts = flatten(groups, shell, merge), head = [APP.cmd], i = 0;
+  while (i < parts.length && parts[i].h) head.push(parts[i++].s);
+  var rest = parts.slice(i).map(function (p) { return p.s; });
+  if (!multiline) return head.concat(rest).join(" ");
+  var cont = shell === "posix" ? " \\" : (shell === "ps" ? " `" : " ^");
+  return [head.join(" ")].concat(rest).join(cont + "\n  ");
+}
+
+function shellWarnings(groups, shell, s) {
+  var toks = [], out = [];
+  groups.forEach(function (g) { g.t.forEach(function (t) { toks.push(t); }); });
+  if (shell === "ps" && toks.some(function (t) { return t.indexOf('"') > -1; }))
+    out.push("Windows PowerShell 5.1 can strip double quotes from arguments passed to other programs (PowerShell 7.3+ is fine). If a value contains double quotes, use PowerShell 7 or avoid them.");
+  if (shell === "cmd") {
+    if (toks.some(function (t) { return /[\r\n]/.test(t); })) out.push("cmd can't pass line breaks inside an argument. Keep each value on one line.");
+    if (toks.some(function (t) { return t.indexOf("%") > -1; })) out.push("Inside a .bat file, each % must be doubled (%%). At the interactive prompt, leave it as is.");
+  }
+  if (APP.shellWarn) out = out.concat(APP.shellWarn(toks, shell, s) || []);
+  return out;
+}
+
+var APP = { cmd: "tar", file: "archive-command", run: "Run tar" };
+
+var CMDS = [
+  ["tarc", "Make a tar archive (.tar, .tar.gz, .tar.xz, .tar.zst ...)"],
+  ["tarx", "Extract a tar archive"],
+  ["tart", "Look inside a tar archive"],
+  ["zipc", "Make or change a zip file"],
+  ["zipx", "Extract a zip file (unzip)"],
+  ["zipl", "Look inside or test a zip file (unzip)"],
+  ["sevc", "Make an archive with 7-Zip (7z, zip, tar, gzip, xz ...)"],
+  ["sevx", "Extract an archive with 7-Zip (it opens most formats)"],
+  ["sevl", "Look inside or test an archive with 7-Zip"]
+];
+var EXES = [["7z", "7z (7-Zip on Windows, p7zip on Linux)"], ["7zz", "7zz (7-Zip for Linux and macOS)"], ["7za", "7za (standalone version)"]];
+
+var SECTIONS = [
+  sec("What do you want to do?", null, [
+    S("cmd", "Task", CMDS, { help: "tar comes with Linux and macOS (and Windows 10 and newer). zip and unzip come with most Linux and macOS systems. 7z is the free 7-Zip program." }),
+    S("exe", "Program name", EXES, { show: at("sevc", "sevx", "sevl"), help: "Which name 7-Zip has on your computer. On Windows type 7z (if it isn't found, use the full path to 7z.exe)." })
+  ]),
+
+  // ---- tar create ----
+  sec("Files", at("tarc"), [
+    T("tOut", "Archive to create", { ph: "backup.tar.gz", help: "The new file's name. The ending (.tar, .tar.gz, .tar.xz ...) tells people what it is." }),
+    A("tSrc", "What to put in it", { ph: "photos\ndocuments/report.txt", help: "Files and folders, one per line. Folders include everything inside them." }),
+    T("tList", "Or read the list from a file (-T)", { ph: "files.txt", help: "A text file with one path per line. Used as well as the list above." }),
+    T("tChdir", "Go into this folder first (-C)", { ph: "/home/me", help: "The names above are then relative to this folder, and the archive stores them without the folder's own path." })
+  ]),
+  sec("Compression", at("tarc"), [
+    S("tComp", "Compression", [["auto", "Choose from the file name (-a)"], ["none", "None (a plain .tar)"], ["gz", "gzip (-z): fast, works everywhere"], ["bz2", "bzip2 (-j): smaller, slower"],
+      ["xz", "xz (-J): smallest of these, slowest"], ["zst", "zstd (--zstd): fast and small, newer"]], { help: "The file name above should match: .tar.gz for gzip, .tar.xz for xz, .tar.zst for zstd and so on." })
+  ]),
+  sec("What to leave out and keep", at("tarc"), [
+    A("tExclude", "Leave out files matching", { ph: "*.log\nnode_modules\n.git", help: "One pattern per line." }),
+    C("tVcs", "Leave out version-control folders (.git, .svn ...)", { help: "GNU tar (Linux). The tar on macOS and Windows may not know this one." }),
+    C("tOneFs", "Stay on one disk (don't enter other mounted drives)"),
+    C("tFollow", "Store what shortcuts (symlinks) point to (-h)", { help: "Without this, a symlink is stored as a link." }),
+    T("tNewer", "Only files changed after this date", { ph: "2026-01-31", help: "Format YYYY-MM-DD, or YYYY-MM-DD HH:MM:SS. Handy for incremental backups." }),
+    C("tNumeric", "Store owners as numbers (--numeric-owner)", { help: "Good for system backups restored on another machine." })
+  ]),
+  sec("Output", at("tarc", "tarx", "tart"), [
+    C("tVerbose", "List each file as it is processed (-v)", { def: true })
+  ]),
+
+  // ---- tar extract ----
+  sec("Archive", at("tarx"), [
+    T("txIn", "Archive to extract", { ph: "backup.tar.gz", help: "The compression is detected automatically; you don't need to say it." }),
+    T("txDir", "Extract into this folder (-C)", { ph: "/home/me/restore", help: "The folder must already exist (tar won't make it). Leave empty to extract into the current folder." }),
+    A("txMembers", "Only these files or folders", { ph: "photos/2026\nnotes.txt", help: "Optional, one per line, exactly as they appear when you list the archive." }),
+    T("txStrip", "Remove this many leading folders", { ph: "1", help: "Useful when the archive wraps everything in one top folder: 1 drops it." })
+  ]),
+  sec("Existing files and permissions", at("tarx"), [
+    S("txOver", "When a file already exists", [["", "Replace it (default)"], ["keep", "Keep mine, and report an error (-k)"], ["skip", "Keep mine, silently skip (--skip-old-files)"], ["newer", "Replace only if the archive's copy is newer (--keep-newer-files)"]]),
+    C("txPerms", "Restore permissions exactly (-p)", { help: "Normal users get this anyway; it matters when you run as an administrator." }),
+    C("txNoOwner", "Make me the owner of everything (--no-same-owner)", { help: "Useful when extracting as an administrator an archive made by someone else." })
+  ]),
+
+  // ---- tar list ----
+  sec("Archive", at("tart"), [
+    T("ttIn", "Archive to look inside", { ph: "backup.tar.gz" }),
+    A("ttMembers", "Only list these", { ph: "photos", help: "Optional, one per line." })
+  ]),
+
+  // ---- zip create ----
+  sec("Files", at("zipc"), [
+    T("zOut", "Zip file", { ph: "backup.zip", help: "The zip file to create or change (the .zip ending is added if you leave it off)." }),
+    S("zMode", "What to do", [["add", "Create it, or add files to it"], ["update", "Update: replace changed files and add new ones (-u)"], ["freshen", "Refresh only the files already inside (-f)"], ["delete", "Remove files from it (-d)"]]),
+    A("zSrc", "Files and folders", { ph: "photos\nreport.txt", help: "One per line. When removing files, give their names as they appear inside the zip." })
+  ]),
+  sec("Options", at("zipc"), [
+    C("zRecurse", "Include everything inside folders (-r)", { def: true, show: when("zMode", "add", "update", "freshen") }),
+    S("zLevel", "Compression", [["", "Normal (default)"], ["0", "None, just store (-0)"], ["1", "Fastest (-1)"], ["6", "Balanced (-6)"], ["9", "Smallest (-9)"]], { show: when("zMode", "add", "update", "freshen") }),
+    A("zExclude", "Leave out files matching", { ph: "*.log\nnode_modules/*\n.git/*", help: "One pattern per line. For a folder use folder/* .", show: when("zMode", "add", "update", "freshen") }),
+    C("zJunk", "Don't store folder names, only the files (-j)", { show: when("zMode", "add", "update", "freshen") }),
+    C("zSyml", "Store symlinks as links (-y)", { show: when("zMode", "add", "update", "freshen") }),
+    C("zNoAttr", "Leave out extra file attributes (-X)", { help: "Makes smaller zips that open the same way everywhere.", show: when("zMode", "add", "update", "freshen") }),
+    C("zEncrypt", "Protect with a password (-e)", { help: "zip asks you for it when it runs, so it never appears in your history.", show: when("zMode", "add", "update", "freshen") }),
+    T("zSplit", "Split into pieces of this size (-s)", { ph: "100m", help: "For example 100m or 2g. Creates backup.z01, backup.z02 ... and backup.zip.", show: when("zMode", "add") }),
+    C("zTest", "Check the zip when done (-T)", { show: when("zMode", "add", "update", "freshen") }),
+    C("zMove", "Delete the original files afterwards (-m)", { help: "Moves them into the zip. They are gone from their folder.", show: when("zMode", "add", "update", "freshen") }),
+    C("zQuiet", "Don't list each file (-q)")
+  ]),
+
+  // ---- unzip extract ----
+  sec("Zip file", at("zipx"), [
+    T("uzIn", "Zip file to extract", { ph: "backup.zip" }),
+    T("uzDir", "Extract into this folder (-d)", { ph: "restore", help: "It is created if it doesn't exist. Leave empty to extract into the current folder." }),
+    A("uzMembers", "Only these files", { ph: "report.txt\nphotos/*", help: "Optional, one per line." }),
+    A("uzExclude", "Skip files matching", { ph: "*.log", help: "Optional, one per line." })
+  ]),
+  sec("Options", at("zipx"), [
+    S("uzOver", "When a file already exists", [["", "Ask me each time (default)"], ["o", "Replace without asking (-o)"], ["n", "Never replace, keep mine (-n)"], ["u", "Replace only if the zip's copy is newer (-u)"]]),
+    C("uzJunk", "Put all files in one folder, ignore folder names (-j)"),
+    C("uzQuiet", "Don't list each file (-q)")
+  ]),
+
+  // ---- unzip list ----
+  sec("Zip file", at("zipl"), [
+    T("ulIn", "Zip file", { ph: "backup.zip" }),
+    S("ulMode", "What to show", [["l", "A list of the files (-l)"], ["v", "A detailed list with sizes and compression (-v)"], ["t", "Test that the zip isn't damaged (-t)"]])
+  ]),
+
+  // ---- 7z create ----
+  sec("Files", at("sevc"), [
+    T("sOut", "Archive to create", { ph: "backup.7z", help: "Make the ending match the type below." }),
+    A("sSrc", "What to put in it", { ph: "photos\ndocuments/report.txt", help: "Files and folders, one per line. Folders include everything inside them." }),
+    S("sType", "Archive type", [["7z", "7z: smallest, 7-Zip's own format"], ["zip", "zip: opens everywhere"], ["tar", "tar: no compression"], ["gzip", "gzip (one file only)"], ["bzip2", "bzip2 (one file only)"], ["xz", "xz (one file only)"]]),
+    S("sLevel", "Compression", [["", "Normal (default)"], ["0", "None, just store"], ["1", "Fastest"], ["3", "Fast"], ["5", "Normal"], ["7", "Maximum"], ["9", "Ultra (slowest, smallest)"]], { show: when("sType", "7z", "zip", "gzip", "bzip2", "xz") })
+  ]),
+  sec("Passwords, size and cleanup", at("sevc"), [
+    C("sPass", "Protect with a password (-p)", { help: "7z asks you for it when it runs, so it never appears in your history.", show: when("sType", "7z", "zip") }),
+    C("sHide", "Hide the file names too (-mhe=on)", { help: "Without this, people can see the file names without the password.", show: [when("sType", "7z"), when("sPass", true)] }),
+    C("sAes", "Use strong AES-256 encryption (zip only)", { def: true, help: "Plain zip passwords are weak. AES-256 is strong but older zip programs can't open it.", show: [when("sType", "zip"), when("sPass", true)] }),
+    T("sVol", "Split into pieces of this size (-v)", { ph: "100m", help: "For example 100m, 700m or 2g. Creates backup.7z.001, .002 ..." }),
+    A("sExclude", "Leave out files matching", { ph: "*.log\nnode_modules\n.git", help: "One pattern per line. Matches in every subfolder." }),
+    C("sDelete", "Delete the original files afterwards (-sdel)", { help: "Removes them once they are archived. They are gone from their folder." })
+  ]),
+
+  // ---- 7z extract ----
+  sec("Archive", at("sevx"), [
+    T("sxIn", "Archive to extract", { ph: "backup.7z", help: "7-Zip opens 7z, zip, rar, tar, gzip, xz, iso and many more. For split archives give the first piece (.001)." }),
+    T("sxDir", "Extract into this folder (-o)", { ph: "restore", help: "It is created if it doesn't exist. Leave empty to use the current folder." }),
+    S("sxFull", "Folders", [["x", "Keep the folder structure (x)"], ["e", "Put every file in one folder, ignore folders (e)"]]),
+    A("sxMembers", "Only these files", { ph: "report.txt\nphotos", help: "Optional, one per line." }),
+    A("sxExclude", "Skip files matching", { ph: "*.log", help: "Optional, one per line." })
+  ]),
+  sec("Options", at("sevx"), [
+    S("sxOver", "When a file already exists", [["", "Ask me each time (default)"], ["a", "Replace without asking (-aoa)"], ["s", "Keep mine, skip the new one (-aos)"], ["u", "Keep both, rename the new one (-aou)"], ["t", "Keep both, rename mine (-aot)"]]),
+    C("sxPass", "The archive has a password (-p)", { help: "7z asks you for it when it runs." }),
+    C("sxYes", "Answer yes to every question (-y)", { help: "Skips all prompts, including overwriting." })
+  ]),
+
+  // ---- 7z list ----
+  sec("Archive", at("sevl"), [
+    T("slIn", "Archive", { ph: "backup.7z" }),
+    S("slMode", "What to show", [["l", "A list of the files (l)"], ["slt", "A detailed technical list (l -slt)"], ["t", "Test that the archive isn't damaged (t)"]]),
+    C("slPass", "The archive has a password (-p)", { help: "7z asks you for it when it runs." })
+  ]),
+
+  sec("Anything else", null, [
+    T("xtra", "Extra options", { ph: "", help: "Typed as is, for options this page doesn't have. Separate with spaces." })
+  ])
+];
+
+function build(s) {
+  var b = Builder(s), T = s.cmd;
+  function trim(v) { return (v || "").trim(); }
+  function extra() {
+    var x = splitArgs(trim(s.xtra));
+    if (x.length) b.add("Extra options you typed", x);
+  }
+  function srcWarn(arr) {
+    arr.forEach(function (p) { if (/^-/.test(p)) b.warn("\"" + p + "\" starts with a dash, so the program may read it as an option. Write it as ./" + p + "."); });
+  }
+  var ext = function (n) { return n.toLowerCase(); };
+
+  if (T.indexOf("tar") === 0) { APP.cmd = "tar"; APP.run = "Run tar"; }
+  else if (T === "zipc") { APP.cmd = "zip"; APP.run = "Run zip"; }
+  else if (T === "zipx" || T === "zipl") { APP.cmd = "unzip"; APP.run = "Run unzip"; }
+  else { APP.cmd = s.exe || "7z"; APP.run = "Run 7-Zip"; }
+
+  // =========================== tar create ===========================
+  if (T === "tarc") {
+    var out = trim(s.tOut), srcs = lines(s.tSrc), lst = trim(s.tList);
+    b.flag("-c", "--create", "Create a new archive");
+    var comp = s.tComp;
+    if (comp === "auto") b.flag("-a", "--auto-compress", "Choose the compression from the archive's file name");
+    if (comp === "gz") b.flag("-z", "--gzip", "Compress with gzip");
+    if (comp === "bz2") b.flag("-j", "--bzip2", "Compress with bzip2");
+    if (comp === "xz") b.flag("-J", "--xz", "Compress with xz");
+    if (comp === "zst") b.opt("zstd", "Compress with zstd");
+    if (s.tVerbose) b.flag("-v", "--verbose", "List each file as it is added");
+    if (s.tFollow) b.flag("-h", "--dereference", "Store what symlinks point to, not the links");
+    if (out) b.val("-f", "--file", out, "The archive to create"); else b.warn("Enter a name for the archive.");
+    if (trim(s.tChdir)) b.val("-C", "--directory", trim(s.tChdir), "Go into this folder first; the names below are relative to it");
+    lines(s.tExclude).forEach(function (p) { b.eq("exclude", p, "Leave out anything matching " + p); });
+    if (s.tVcs) { b.opt("exclude-vcs", "Leave out .git, .svn and other version-control folders"); b.warn("--exclude-vcs is a GNU tar option. The tar built into macOS and Windows may not know it."); }
+    if (s.tOneFs) b.opt("one-file-system", "Don't go into other mounted drives");
+    if (trim(s.tNewer)) b.eq("newer-mtime", trim(s.tNewer), "Only files changed after " + trim(s.tNewer));
+    if (s.tNumeric) b.opt("numeric-owner", "Store owners and groups as numbers");
+    extra();
+    if (lst) b.val("-T", "--files-from", lst, "Read more file names from this file");
+    srcs.forEach(function (p) { b.add("Add this", [p]); });
+    if (!srcs.length && !lst) b.warn("Add at least one file or folder, or a list file.");
+    srcWarn(srcs);
+    // extension checks
+    var o = ext(out), want = null;
+    if (/\.(tar\.gz|tgz)$/.test(o)) want = "gz"; else if (/\.(tar\.bz2|tbz2|tbz)$/.test(o)) want = "bz2"; else if (/\.(tar\.xz|txz)$/.test(o)) want = "xz";
+    else if (/\.(tar\.zst|tzst)$/.test(o)) want = "zst"; else if (/\.tar$/.test(o)) want = "none";
+    if (out && comp !== "auto" && want && want !== comp) b.warn("The file name ends in " + out.replace(/^.*?\.(tar.*|t[a-z0-9]+)$/i, ".$1") + " but the compression you picked is different, which will confuse people (and some programs).");
+    if (out && comp === "auto" && !want) b.warn("The file name doesn't end in .tar, .tar.gz, .tar.xz, .tar.bz2 or .tar.zst, so \"choose from the file name\" can't tell what to do and may make an uncompressed tar.");
+    if (out && comp !== "auto" && !want) b.warn("The file name should end in .tar, .tar.gz, .tar.xz and so on, so it is clear what it is.");
+  }
+
+  // =========================== tar extract ===========================
+  if (T === "tarx") {
+    b.flag("-x", "--extract", "Extract the files");
+    if (s.tVerbose) b.flag("-v", "--verbose", "List each file as it is extracted");
+    if (s.txPerms) b.flag("-p", "--preserve-permissions", "Restore the permissions exactly");
+    if (s.txOver === "keep") b.flag("-k", "--keep-old-files", "Never replace files that already exist (an error is shown)");
+    if (s.txOver === "skip") { b.opt("skip-old-files", "Skip files that already exist, quietly"); b.warn("--skip-old-files is a GNU tar option. The tar built into macOS and Windows may not know it."); }
+    if (s.txOver === "newer") b.opt("keep-newer-files", "Don't replace a file that is newer than the archive's copy");
+    if (s.txNoOwner) b.opt("no-same-owner", "Make you the owner of the extracted files");
+    if (trim(s.txIn)) b.val("-f", "--file", trim(s.txIn), "The archive to extract"); else b.warn("Enter the archive to extract.");
+    if (trim(s.txDir)) { b.val("-C", "--directory", trim(s.txDir), "Extract into this folder"); b.warn("The folder \"" + trim(s.txDir) + "\" must already exist: tar won't create it. Make it first (mkdir)."); }
+    if (trim(s.txStrip)) {
+      if (/^\d+$/.test(trim(s.txStrip))) b.eq("strip-components", trim(s.txStrip), "Drop " + trim(s.txStrip) + " leading folder(s) from every name");
+      else b.warn("\"Remove this many leading folders\" needs a whole number.");
+    }
+    extra();
+    var mem = lines(s.txMembers);
+    mem.forEach(function (p) { b.add("Extract only this", [p]); });
+    if (!trim(s.txDir)) b.warn("With no folder chosen, files go into the current folder. If the archive has many loose files, that makes a mess, so look inside first.");
+    if (s.txOver === "" && !s.txNoOwner) { /* nothing */ }
+  }
+
+  // =========================== tar list ===========================
+  if (T === "tart") {
+    b.flag("-t", "--list", "List what is inside");
+    if (s.tVerbose) b.flag("-v", "--verbose", "Show sizes, dates and permissions as well");
+    if (trim(s.ttIn)) b.val("-f", "--file", trim(s.ttIn), "The archive to look inside"); else b.warn("Enter the archive to look inside.");
+    extra();
+    lines(s.ttMembers).forEach(function (p) { b.add("Only this", [p]); });
+  }
+
+  // =========================== zip ===========================
+  if (T === "zipc") {
+    var zo = trim(s.zOut), zs = lines(s.zSrc), mode = s.zMode, add = mode !== "delete";
+    if (mode === "update") b.flag("-u", "--update", "Replace files that changed and add new ones");
+    if (mode === "freshen") b.flag("-f", "--freshen", "Only refresh files that are already in the zip");
+    if (mode === "delete") b.flag("-d", "--delete", "Remove these files from the zip");
+    if (add && s.zRecurse) b.flag("-r", "--recurse-paths", "Include everything inside folders");
+    if (add && s.zLevel) b.add("Compression level " + s.zLevel, ["-" + s.zLevel]);
+    if (add && s.zJunk) b.flag("-j", "--junk-paths", "Store only the files, not their folder names");
+    if (add && s.zSyml) b.flag("-y", "--symlinks", "Store symlinks as links");
+    if (add && s.zNoAttr) b.flag("-X", "--no-extra", "Leave out extra file attributes");
+    if (add && s.zEncrypt) b.flag("-e", "--encrypt", "Ask for a password and encrypt the files");
+    if (mode === "add" && trim(s.zSplit)) {
+      if (/^\d+[kmgt]$/i.test(trim(s.zSplit))) b.val("-s", "--split-size", trim(s.zSplit), "Split into pieces of " + trim(s.zSplit));
+      else b.warn("The split size should look like 100m or 2g.");
+    }
+    if (add && s.zTest) b.flag("-T", "--test", "Check the zip when finished");
+    if (add && s.zMove) b.flag("-m", "--move", "Delete the original files after adding them");
+    if (s.zQuiet) b.flag("-q", "--quiet", "Don't list each file");
+    extra();
+    if (zo) b.add("The zip file", [zo]); else b.warn("Enter the zip file's name.");
+    zs.forEach(function (p) { b.add(mode === "delete" ? "Remove this" : "Add this", [p]); });
+    if (add) { var ex = lines(s.zExclude); if (ex.length) b.add("Leave out files matching these patterns", ["-x"].concat(ex)); }
+    if (!zs.length) b.warn(mode === "delete" ? "Enter the files to remove." : "Add at least one file or folder.");
+    srcWarn(zs);
+    if (add && !s.zRecurse && zs.some(function (p) { return /\/$/.test(p); })) b.warn("A folder is listed but \"include everything inside folders\" is off, so only the empty folder is stored.");
+    if (add && s.zJunk && lines(s.zExclude).some(function (p) { return p.indexOf("/") > -1; })) b.warn("Zip has a quirk: with \"don't store folder names\" ticked, leave-out patterns that contain a / (like node_modules/*) can make it skip everything. Untick one of them.");
+    if (mode === "update" || mode === "freshen") b.warn("If nothing has changed, zip says \"Nothing to do!\". That is normal, not an error.");
+    if (add && s.zEncrypt) b.warn("Zip's own password protection is weak and can be broken. For anything secret, use 7-Zip with AES-256 instead.");
+    if (add && s.zMove) b.warn("The original files are deleted after they are zipped. Test the zip first if you can't afford to lose them.");
+    if (mode === "delete") b.warn("Removing files changes the zip file in place. Keep a copy if you aren't sure.");
+    if (add && s.zEncrypt && trim(s.zSplit)) b.warn("Splitting and encrypting together is fiddly with zip. 7-Zip handles it better.");
+  }
+
+  // =========================== unzip extract ===========================
+  if (T === "zipx") {
+    if (s.uzQuiet) b.add("Don't list each file", ["-q"]);
+    if (s.uzOver === "o") b.add("Replace existing files without asking", ["-o"]);
+    if (s.uzOver === "n") b.add("Never replace existing files", ["-n"]);
+    if (s.uzOver === "u") b.add("Replace files only if the zip's copy is newer", ["-u"]);
+    if (s.uzJunk) b.add("Put every file in one folder, ignoring folder names", ["-j"]);
+    if (trim(s.uzDir)) b.add("Extract into this folder (created if needed)", ["-d", trim(s.uzDir)]);
+    extra();
+    if (trim(s.uzIn)) b.add("The zip file", [trim(s.uzIn)]); else b.warn("Enter the zip file to extract.");
+    lines(s.uzMembers).forEach(function (p) { b.add("Extract only this", [p]); });
+    var ux = lines(s.uzExclude); if (ux.length) b.add("Skip files matching these patterns", ["-x"].concat(ux));
+    if (!trim(s.uzDir)) b.warn("With no folder chosen, files go into the current folder. Choose one if you are not sure what is inside.");
+    if (s.uzOver === "o") b.warn("Files with the same name will be replaced with no prompt.");
+  }
+
+  // =========================== unzip list ===========================
+  if (T === "zipl") {
+    b.add({ l: "List the files in the zip", v: "List the files with sizes, methods and checksums", t: "Test every file in the zip for damage" }[s.ulMode], ["-" + s.ulMode]);
+    extra();
+    if (trim(s.ulIn)) b.add("The zip file", [trim(s.ulIn)]); else b.warn("Enter the zip file.");
+  }
+
+  // =========================== 7z create ===========================
+  if (T === "sevc") {
+    var so = trim(s.sOut), ss = lines(s.sSrc), ty = s.sType;
+    b.head("Add files to an archive", ["a"]);
+    b.add("Archive type: " + ty, ["-t" + ty]);
+    if (s.sLevel && ["7z", "zip", "gzip", "bzip2", "xz"].indexOf(ty) > -1) b.add("Compression level " + s.sLevel + " of 9", ["-mx=" + s.sLevel]);
+    if (s.sPass && (ty === "7z" || ty === "zip")) b.add("Ask for a password and encrypt", ["-p"]);
+    if (s.sPass && ty === "zip" && s.sAes) b.add("Use strong AES-256 encryption", ["-mem=AES256"]);
+    if (s.sPass && ty === "7z" && s.sHide) b.add("Also hide the file names", ["-mhe=on"]);
+    if (trim(s.sVol)) {
+      if (/^\d+[bkmg]?$/i.test(trim(s.sVol))) b.add("Split into pieces of " + trim(s.sVol), ["-v" + trim(s.sVol)]);
+      else b.warn("The split size should look like 100m or 2g.");
+    }
+    lines(s.sExclude).forEach(function (p) { b.add("Leave out anything matching " + p + " (in every folder)", ["-xr!" + p]); });
+    if (s.sDelete) b.add("Delete the original files once archived", ["-sdel"]);
+    extra();
+    if (so) b.add("The archive to create", [so]); else b.warn("Enter a name for the archive.");
+    ss.forEach(function (p) { b.add("Add this", [p]); });
+    if (!ss.length) b.warn("Add at least one file or folder.");
+    srcWarn(ss);
+    if ((ty === "gzip" || ty === "bzip2" || ty === "xz")) b.warn(ty + " can only hold a single file, not folders. To compress a folder, use the tar type, or 7z.");
+    if (s.sPass && (ty === "tar" || ty === "gzip" || ty === "bzip2" || ty === "xz")) b.warn("This type can't be password-protected. Use 7z or zip.");
+    var eo = ext(so), em = { "7z": /\.7z(\.\d+)?$/, zip: /\.zip$/, tar: /\.tar$/, gzip: /\.(gz|tgz)$/, bzip2: /\.(bz2|tbz2)$/, xz: /\.(xz|txz)$/ }[ty];
+    if (so && em && /\.\w+$/.test(eo) && !em.test(eo)) b.warn("The file name's ending doesn't match the type \"" + ty + "\". 7-Zip uses the type you chose, but other people go by the ending.");
+    if (so && !/\.\w+$/.test(so)) b.warn("The archive name has no ending (like .7z). 7-Zip will add one.");
+    if (s.sDelete) b.warn("The original files are deleted after they are archived. Test the archive first if you can't afford to lose them.");
+    if (s.sPass && ty === "7z" && !s.sHide) b.warn("Without \"hide the file names\", anyone can still see what files are inside the archive.");
+  }
+
+  // =========================== 7z extract ===========================
+  if (T === "sevx") {
+    b.head("Extract files", [s.sxFull]);
+    if (trim(s.sxDir)) b.add("Extract into this folder (created if needed)", ["-o" + trim(s.sxDir)]);
+    if (s.sxOver) b.add({ a: "Replace existing files without asking", s: "Keep existing files, skip the new ones", u: "Keep both, rename the new file", t: "Keep both, rename the existing file" }[s.sxOver], ["-ao" + s.sxOver]);
+    if (s.sxPass) b.add("Ask for the password", ["-p"]);
+    if (s.sxYes) b.add("Answer yes to every question", ["-y"]);
+    lines(s.sxExclude).forEach(function (p) { b.add("Skip anything matching " + p, ["-xr!" + p]); });
+    extra();
+    if (trim(s.sxIn)) b.add("The archive", [trim(s.sxIn)]); else b.warn("Enter the archive to extract.");
+    lines(s.sxMembers).forEach(function (p) { b.add("Extract only this", [p]); });
+    if (!trim(s.sxDir)) b.warn("With no folder chosen, files go into the current folder. Choose one if you are not sure what is inside.");
+    if (s.sxYes) b.warn("-y answers yes to everything, including replacing files you may want to keep.");
+    if (s.sxFull === "e") b.warn("With every file in one folder, files with the same name in different folders collide.");
+  }
+
+  // =========================== 7z list ===========================
+  if (T === "sevl") {
+    if (s.slMode === "t") b.head("Test the archive for damage", ["t"]);
+    else b.head("List the files", ["l"]);
+    if (s.slMode === "slt") b.add("Show technical details for each file", ["-slt"]);
+    if (s.slPass) b.add("Ask for the password", ["-p"]);
+    extra();
+    if (trim(s.slIn)) b.add("The archive", [trim(s.slIn)]); else b.warn("Enter the archive.");
+  }
+
+  return { groups: b.g, warnings: b.w };
+}
+
+var PRESETS = {
+  "Back up a folder as .tar.gz": { cmd: "tarc", tOut: "backup.tar.gz", tSrc: "documents", tComp: "gz" },
+  "Small backup, skipping junk (.tar.xz)": { cmd: "tarc", tOut: "project.tar.xz", tSrc: "project", tComp: "xz", tExclude: "node_modules\n*.log\n.cache", tVcs: true },
+  "Fast modern archive (.tar.zst)": { cmd: "tarc", tOut: "data.tar.zst", tSrc: "data", tComp: "zst" },
+  "Archive only files changed since a date": { cmd: "tarc", tOut: "changes.tar.gz", tSrc: "documents", tComp: "gz", tNewer: "2026-12-01" },
+  "Extract a .tar.gz into a folder": { cmd: "tarx", txIn: "backup.tar.gz", txDir: "restore" },
+  "Extract and drop the top folder": { cmd: "tarx", txIn: "project-1.0.tar.gz", txStrip: "1", txDir: "project" },
+  "Look inside a tar archive": { cmd: "tart", ttIn: "backup.tar.gz", tVerbose: true },
+  "Zip a folder, skipping node_modules and .git": { cmd: "zipc", zOut: "site.zip", zSrc: "site", zExclude: "node_modules/*\n.git/*\n*.log" },
+  "Zip with a password": { cmd: "zipc", zOut: "private.zip", zSrc: "private", zEncrypt: true },
+  "Add changed files to an existing zip": { cmd: "zipc", zOut: "backup.zip", zMode: "update", zSrc: "documents" },
+  "Unzip into a folder": { cmd: "zipx", uzIn: "backup.zip", uzDir: "restore" },
+  "Look inside a zip": { cmd: "zipl", ulIn: "backup.zip", ulMode: "v" },
+  "7z archive with maximum compression": { cmd: "sevc", sOut: "backup.7z", sSrc: "documents", sLevel: "9" },
+  "Encrypted 7z that hides file names": { cmd: "sevc", sOut: "secret.7z", sSrc: "secret", sPass: true, sHide: true },
+  "Strongly encrypted zip (AES-256)": { cmd: "sevc", sType: "zip", sOut: "secret.zip", sSrc: "secret", sPass: true },
+  "Split into 100 MB pieces": { cmd: "sevc", sOut: "big.7z", sSrc: "big-folder", sVol: "100m" },
+  "Extract any archive into a folder": { cmd: "sevx", sxIn: "archive.7z", sxDir: "restore" },
+  "Check an archive for damage": { cmd: "sevl", slIn: "backup.7z", slMode: "t" }
+};
+
+
+// ---- UI ------------------------------------------------------------------
+if (typeof document !== "undefined") {
+  var $ = function (id) { return document.getElementById(id); };
+  var rows = {}, sets = [];
+
+  function make(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  function render() {
+    var host = $("form");
+    SECTIONS.forEach(function (sc) {
+      var fs = make("fieldset");
+      fs.appendChild(make("legend", "", sc.title));
+      sc.fields.forEach(function (f) {
+        var row = make("div", "row");
+        var lblWrap = make("div", "lbl");
+        var lbl = make("label", "", f.label); lbl.htmlFor = f.id; lblWrap.appendChild(lbl);
+        var cell = make("div");
+        var inp;
+        if (f.type === "select") {
+          inp = make("select");
+          f.opts.forEach(function (o) { inp.appendChild(new Option(o[1], o[0])); });
+        } else if (f.type === "check") {
+          inp = make("input"); inp.type = "checkbox";
+        } else if (f.type === "area") {
+          inp = make("textarea"); inp.rows = 4; inp.spellcheck = false;
+        } else {
+          inp = make("input"); inp.type = "text"; inp.autocomplete = "off"; inp.spellcheck = false;
+        }
+        inp.id = f.id;
+        if (f.ph) inp.placeholder = f.ph;
+        cell.appendChild(inp);
+        if (f.help) cell.appendChild(make("div", "help", f.help));
+        row.appendChild(lblWrap); row.appendChild(cell);
+        fs.appendChild(row);
+        rows[f.id] = row;
+      });
+      host.appendChild(fs);
+      sets.push({ el: fs, sec: sc });
+    });
+    var ps = $("preset");
+    Object.keys(PRESETS).forEach(function (k) { ps.appendChild(new Option(k, k)); });
+  }
+
+  function readState() {
+    var s = defaults();
+    allFields().forEach(function (f) {
+      var e = $(f.id);
+      s[f.id] = f.type === "check" ? e.checked : e.value;
+    });
+    s.syntax = $("syntax").value;
+    s.shell = $("shell").value;
+    return s;
+  }
+  function setField(id, v) {
+    var e = $(id); if (!e) return;
+    if (e.type === "checkbox") e.checked = !!v; else e.value = v;
+  }
+  function resetAll() {
+    var d = defaults();
+    allFields().forEach(function (f) { setField(f.id, d[f.id]); });
+  }
+
+  var lastText = "", lastGroups = [], lastMerge = true;
+  function update() {
+    var s = readState();
+    allFields().forEach(function (f) { rows[f.id].hidden = !visible(f, s); });
+    sets.forEach(function (x) {
+      x.el.hidden = !x.sec.fields.some(function (f) { return !rows[f.id].hidden; });
+    });
+    var r = build(s);
+    lastGroups = r.groups;
+    lastMerge = s.syntax === "short";
+    lastText = formatCommand(r.groups, s.shell, $("multiline").checked, lastMerge);
+    $("out").textContent = lastText;
+
+    var tbl = $("exp"); tbl.textContent = "";
+    var head = make("tr");
+    var c1 = make("td"); c1.appendChild(make("code", "", APP.cmd));
+    head.appendChild(c1); head.appendChild(make("td", "", APP.run));
+    tbl.appendChild(head);
+    r.groups.forEach(function (g) {
+      var tr = make("tr"), a = make("td"), b = make("td", "", g.d);
+      a.appendChild(make("code", "", tokensText(g, s.shell)));
+      tr.appendChild(a); tr.appendChild(b); tbl.appendChild(tr);
+    });
+
+    var warns = r.warnings.concat(shellWarnings(r.groups, s.shell, s));
+    var w = $("warns"); w.textContent = "";
+    if (warns.length) {
+      w.hidden = false;
+      var ul = make("ul");
+      warns.forEach(function (t) { ul.appendChild(make("li", "", t)); });
+      w.appendChild(ul);
+    } else w.hidden = true;
+  }
+
+  render();
+  resetAll();
+  document.addEventListener("input", update);
+  document.addEventListener("change", update);
+
+  $("preset").addEventListener("change", function () {
+    var p = PRESETS[$("preset").value];
+    if (!p) return;
+    resetAll();
+    Object.keys(p).forEach(function (k) { setField(k, p[k]); });
+    $("preset").value = "";
+    update();
+  });
+  $("reset").addEventListener("click", function () { resetAll(); update(); });
+
+  $("copy").addEventListener("click", function () {
+    var done = function () {
+      var b = $("copy"); b.textContent = "Copied!";
+      setTimeout(function () { b.textContent = "Copy command"; }, 1500);
+    };
+    var fallback = function () {
+      var t = document.createElement("textarea");
+      t.value = lastText; t.style.position = "fixed"; t.style.opacity = "0";
+      document.body.appendChild(t); t.select();
+      try { document.execCommand("copy"); done(); } catch (e) {}
+      document.body.removeChild(t);
+    };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(lastText).then(done, fallback);
+    else fallback();
+  });
+
+  $("save").addEventListener("click", function () {
+    var shell = $("shell").value;
+    var ext = shell === "posix" ? "sh" : (shell === "ps" ? "ps1" : "bat");
+    var head = shell === "posix" ? "#!/usr/bin/env bash\n" : (shell === "cmd" ? "@echo off\n" : "");
+    var blob = new Blob([head + formatCommand(lastGroups, shell, true, lastMerge) + "\n"], { type: "text/plain" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = APP.file + "." + ext;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  });
+
+  update();
+}
+
+if (typeof module !== "undefined") module.exports = {
+  APP: APP, build: build, formatCommand: formatCommand, defaults: defaults, shellWarnings: shellWarnings,
+  PRESETS: PRESETS, SECTIONS: SECTIONS, quote: quote, allFields: allFields, visible: visible, splitArgs: splitArgs
+};
+
+</script>
+</body>
+</html>
